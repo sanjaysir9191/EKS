@@ -1,0 +1,50 @@
+# Runs automatically on every push to main
+trigger:
+  branches:
+    include:
+      - main
+
+# Agent machine that runs the jobs
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  buildConfiguration: 'Release'
+
+stages:
+  - stage: Build
+    displayName: 'Build & Test'
+    jobs:
+      - job: BuildJob
+        steps:
+          - checkout: self
+
+          # Replace with your stack's build/test commands
+          - script: |
+              echo "Building application..."
+              npm ci
+              npm run build
+              npm test
+            displayName: 'Install, Build & Test'
+
+          # Save build output for the Deploy stage
+          - publish: $(System.DefaultWorkingDirectory)/dist
+            artifact: drop
+            displayName: 'Publish Build Artifact'
+
+  - stage: Deploy
+    displayName: 'Deploy to Production'
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - deployment: DeployJob
+        environment: 'production'   # Lets you add manual approvals
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: drop
+                - script: |
+                    echo "Deploy files from $(Pipeline.Workspace)/drop"
+                  displayName: 'Deploy Application'
