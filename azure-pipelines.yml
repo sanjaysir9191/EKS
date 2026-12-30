@@ -7,11 +7,10 @@ pool:
   vmImage: ubuntu-latest
 
 stages:
-  - stage: Validate
-    displayName: 'Terraform Code Check (No Deploy)'
+  - stage: CheckAndScan
+    displayName: 'Terraform Check & Microsoft Security DevOps (No Deploy)'
     jobs:
-      - job: TerraformCheck
-        displayName: 'Fmt, Init & Validate'
+      - job: ValidateAndScan
         steps:
           - checkout: self
 
@@ -20,9 +19,14 @@ stages:
               terraform -version
 
               for dir in bootstrap envs/dev; do
-                echo "=== Checking ${dir} ==="
+                echo "=== Terraform check: ${dir} ==="
                 terraform -chdir="${dir}" fmt -check -recursive
                 terraform -chdir="${dir}" init -backend=false -input=false
                 terraform -chdir="${dir}" validate
               done
-            displayName: 'Terraform Check (bootstrap & envs/dev)'
+            displayName: 'Terraform Fmt, Init & Validate'
+
+          - task: MicrosoftSecurityDevOps@1
+            displayName: 'Microsoft Security DevOps Scan'
+            inputs:
+              categories: 'IaC,secrets'  
